@@ -21,6 +21,7 @@ resource "aws_default_security_group" "default" {
 # Least-privilege example: HTTPS in from scoped networks only, HTTPS out only.
 # No SSH, no RDP, no 0.0.0.0/0 ingress.
 resource "aws_security_group" "application" {
+  #checkov:skip=CKV2_AWS_5:Example security group for a workload to attach; this baseline creates no compute, so there is nothing to attach it to yet. Its ID is exported for the first workload module to use.
   name        = "${var.name_prefix}-application"
   description = "Application tier: HTTPS from scoped CIDRs only"
   vpc_id      = aws_vpc.main.id
@@ -48,7 +49,8 @@ resource "aws_security_group" "application" {
 
 resource "aws_cloudwatch_log_group" "flow_logs" {
   name              = "/aws/vpc/flow-logs/${var.name_prefix}"
-  retention_in_days = 90
+  retention_in_days = 365
+  kms_key_id        = var.kms_key_arn
 }
 
 data "aws_iam_policy_document" "flow_logs_assume_role" {
