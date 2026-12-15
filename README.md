@@ -16,9 +16,9 @@ employer code, accounts, or data are included.
 | Module | What it does |
 | --- | --- |
 | `modules/account-baseline` | IAM password policy (14+ chars, 90-day age, 24-password reuse prevention) and account-level S3 Block Public Access |
-| `modules/audit-logging` | Multi-region CloudTrail with log-file validation; versioned, KMS-encrypted (customer-managed key, rotation on), TLS-only S3 log bucket with explicit retention |
-| `modules/network` | VPC with flow logs, default security group stripped of all rules, least-privilege application security group (HTTPS from scoped CIDRs only) |
-| `modules/iam-examples` | Read-only security-auditor policy: named actions, S3 scoped to the audit bucket, documented exceptions where AWS APIs cannot be resource-scoped |
+| `modules/audit-logging` | Multi-region CloudTrail with log-file validation, CloudWatch Logs streaming (KMS-encrypted, 1-year retention), and encrypted SNS notifications; versioned, KMS-encrypted (customer-managed key, rotation on, explicit key policy), TLS-only S3 log bucket with explicit retention, S3 access logging to a dedicated bucket, and object-created event notifications |
+| `modules/network` | VPC with flow logs to a KMS-encrypted log group retained 1 year, default security group stripped of all rules, least-privilege application security group (HTTPS from scoped CIDRs only) |
+| `modules/iam-examples` | Read-only security-auditor policy: named actions scoped to the trail, config rules, and audit bucket; one documented exception where the AWS API cannot be resource-scoped |
 
 ## Security decisions worth noticing
 
@@ -27,7 +27,10 @@ employer code, accounts, or data are included.
   is a plan-time error, not a code-review hope.
 - **Audit logs are evidence.** Log-file validation, versioning, KMS
   encryption, and a bucket policy that lets only CloudTrail write (and denies
-  non-TLS access) treat logs the way an assessor would.
+  non-TLS access) treat logs the way an assessor would. Access to the log
+  bucket is itself logged to a dedicated bucket, trail events stream to
+  CloudWatch Logs for review/alarming, and SNS notifications fire when new
+  evidence lands.
 - **No IAM users, no static keys.** The auditor example is a policy to attach
   to a federated role. Authentication is expected via AWS SSO / assumed roles.
 - **Policy checks in CI.** `.github/workflows/terraform.yml` runs
@@ -78,6 +81,14 @@ Key variables: `aws_region`, `project_name`, `environment`,
 
 - Single-account scope. A production landing zone would add AWS Organizations
   SCPs, aggregated CloudTrail/Config, and centralized log archive accounts.
+  Relatedly, the log buckets do not use cross-region replication: that is a
+  deliberate, documented Checkov skip (`CKV_AWS_144`) in code, because
+  replication belongs with the centralized archive account design rather than
+  bolted onto a single-account example. The access-log bucket likewise skips
+  access-logging-on-itself (`CKV_AWS_18`, recursive), and the example
+  application security group skips the attachment check (`CKV2_AWS_5`)
+  because this baseline creates no compute to attach it to. Every other
+  Checkov finding is fixed in code, not suppressed.
 - No AWS Config rules, GuardDuty, or Security Hub yet - natural next modules
   for continuous monitoring (the cloud analogue of ACAS scanning cadence).
 - The example VPC has no subnets/NAT/endpoints; it demonstrates boundary

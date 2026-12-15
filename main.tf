@@ -35,6 +35,7 @@ module "network" {
   name_prefix               = local.name_prefix
   vpc_cidr_block            = var.vpc_cidr_block
   allowed_https_cidr_blocks = var.allowed_https_cidr_blocks
+  kms_key_arn               = module.audit_logging.kms_key_arn
 }
 
 module "iam_examples" {
@@ -42,4 +43,5 @@ module "iam_examples" {
 
   name_prefix      = local.name_prefix
   audit_bucket_arn = module.audit_logging.bucket_arn
+  trail_arn        = module.audit_logging.trail_arn
 }
