@@ -1,6 +1,10 @@
 # Example of least privilege done on purpose: a security auditor can review
 # trails, configuration, and audit logs - and change nothing. No wildcards on
-# actions, and S3 read is scoped to the audit bucket instead of "*".
+# actions, and every statement is resource-scoped where the AWS API supports
+# it; the single remaining "*" is for an API that does not.
+data "aws_caller_identity" "current" {}
+data "aws_partition" "current" {}
+
 data "aws_iam_policy_document" "security_auditor" {
   statement {
     sid    = "ReadAuditTrail"
@@ -8,9 +12,15 @@ data "aws_iam_policy_document" "security_auditor" {
     actions = [
       "cloudtrail:DescribeTrails",
       "cloudtrail:GetTrailStatus",
-      "cloudtrail:LookupEvents",
     ]
-    resources = ["*"] # CloudTrail read APIs do not support resource-level scoping.
+    resources = [var.trail_arn]
+  }
+
+  statement {
+    sid       = "LookupTrailEvents"
+    effect    = "Allow"
+    actions   = ["cloudtrail:LookupEvents"]
+    resources = ["*"] # LookupEvents does not support resource-level scoping.
   }
 
   statement {
@@ -21,7 +31,9 @@ data "aws_iam_policy_document" "security_auditor" {
       "config:DescribeComplianceByConfigRule",
       "config:GetComplianceDetailsByConfigRule",
     ]
-    resources = ["*"] # AWS Config read APIs do not support resource-level scoping.
+    resources = [
+      "arn:${data.aws_partition.current.partition}:config:*:${data.aws_caller_identity.current.account_id}:config-rule/*",
+    ]
   }
 
   statement {
